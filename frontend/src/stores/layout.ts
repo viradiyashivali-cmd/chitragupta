@@ -1,14 +1,20 @@
 import { defineStore } from "pinia";
 
-import { clamped, DEFAULTS, MINIMUMS, parseWidth, type SidePane, STRIP, toPercent } from "@/layout/sizes";
-import { fit, PAPER_MIN, type Tier } from "@/layout/tiers";
+import { clamped, DEFAULTS, foldedWidth, ICON, MINIMUMS, parseWidth, type SidePane, toPercent } from "@/layout/sizes";
+import { type Fit, fitted, PAPER_MIN, type Tier } from "@/layout/tiers";
 import { readItem, storageOf, writeItem } from "@/lib/storage";
 import { type Screen, SCREENS } from "@/shell/screens";
 
 export const AGENT_KEY = "chitragupta.layout.agent";
 
 // Each side pane but the Agent belongs to one screen.
-const HOME: Readonly<Record<Exclude<SidePane, "agent">, Screen>> = { corpus: "workspace", list: "reader", detail: "explorer" };
+const HOME: Readonly<Record<Exclude<SidePane, "agent">, Screen>> = {
+  corpus: "workspace",
+  list: "reader",
+  detail: "explorer",
+  rail: "draft",
+  subway: "book",
+};
 const SIDES = Object.keys(DEFAULTS) as SidePane[];
 
 // The Agent's width is shared by every screen, so the conversation does not rewrap on navigating.
@@ -42,6 +48,8 @@ export const useLayoutStore = defineStore("layout", {
     folds: savedFolds(),
     // Px minimums held while a handle is in use, so a drag moves only the handle's two neighbours.
     pins: {} as Record<string, number>,
+    // What the flexible pane holds beside its own minimum: the Outline step's Corpus list.
+    extra: 0,
   }),
   getters: {
     collapsed(state): Record<SidePane, boolean> {
@@ -55,9 +63,16 @@ export const useLayoutStore = defineStore("layout", {
     flexMin(state): (id: string) => number {
       return (id) => toPercent(state.pins[id] ?? PAPER_MIN, state.width);
     },
-    tier(state): Tier {
-      const side = SCREENS[state.screen].side;
-      return fit(state.width, side === null ? 0 : this.px[side], this.px.agent);
+    fit(state): Fit {
+      const spec = SCREENS[state.screen];
+      const side = spec.side === null ? 0 : this.px[spec.side];
+      return fitted(state.width, side, this.px.agent, spec.yields ? ICON : 0, state.extra);
+    },
+    tier(): Tier {
+      return this.fit.tier;
+    },
+    yielded(): boolean {
+      return this.fit.yielded;
     },
   },
   actions: {
@@ -68,10 +83,13 @@ export const useLayoutStore = defineStore("layout", {
     setScreen(screen: Screen): void {
       this.screen = screen;
     },
+    setExtra(px: number): void {
+      this.extra = px;
+    },
     // Reka snaps a pane below its minimum to the strip; halfway is its own rule, and it leaves
     // room for the float error its px conversion adds (40.00000000032 for a 40px strip).
     resize(pane: SidePane, px: number): void {
-      const collapsed = px < (STRIP + MINIMUMS[pane]) / 2;
+      const collapsed = px < (foldedWidth(pane) + MINIMUMS[pane]) / 2;
       if (collapsed !== this.collapsed[pane]) this.setCollapsed(pane, collapsed);
       if (collapsed) return;
       this.widths[pane] = Math.round(px);
