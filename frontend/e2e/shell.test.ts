@@ -28,10 +28,10 @@ describe("the webapp's shell: tiers, panes, keyboard and accessibility", () => {
   afterAll(() => app?.close());
 
   it.each([
-    [1440, "wide", ["corpus", "paper", "agent"]],
-    [1024, "medium", ["paper", "agent"]],
-    [768, "narrow", ["agent"]],
-    [375, "narrow", ["agent"]],
+    [1440, "wide", ["rail", "corpus", "step", "paper", "agent"]],
+    [1024, "medium", ["step", "paper", "agent"]],
+    [768, "narrow", ["step", "corpus"]],
+    [375, "narrow", ["step", "corpus"]],
   ])("at %ipx lays out the %s tier with no horizontal scroll", async (width, tier, panes) => {
     const agent = await page.$('[data-pane="agent"]');
     await atWidth(page, width, tier);
@@ -55,7 +55,7 @@ describe("the webapp's shell: tiers, panes, keyboard and accessibility", () => {
       panes: [...document.querySelectorAll("[data-pane-body]")].map((body) => getComputedStyle(body).overflowY),
     }));
     await page.$eval("#filler", (filler) => filler.remove());
-    expect(scroll).toEqual({ page: false, paper: true, panes: ["auto", "auto", "auto"] });
+    expect(scroll).toEqual({ page: false, paper: true, panes: ["auto", "auto", "auto", "auto", "auto"] });
   });
 
   it("opens the Corpus drawer on a medium screen and closes it with Esc", async () => {
@@ -69,10 +69,12 @@ describe("the webapp's shell: tiers, panes, keyboard and accessibility", () => {
 
   it("switches the bottom tabs on a narrow screen, by the route's pane", async () => {
     await atWidth(page, 375, "narrow");
-    await page.locator('[role="tab"]::-p-text(Paper)').click();
-    await page.waitForFunction(() => location.hash.includes("pane=paper"));
-    expect(await visiblePanes(page)).toEqual(["paper"]);
-    expect(await page.$eval('[role="tablist"]', (list) => list.getAttribute("aria-label"))).toBe("Panes");
+    await page.locator('[role="tab"]::-p-text(Agent)').click();
+    await page.waitForFunction(() => location.hash.includes("pane=agent"));
+    expect(await visiblePanes(page)).toEqual(["agent"]);
+    expect(await page.$eval('[role="tablist"]', (list) => list.getAttribute("aria-label"))).toBe("Screens");
+    await page.locator('[role="tab"]::-p-text(Steps)').click();
+    await page.waitForFunction(() => !location.hash.includes("pane=agent"));
   });
 
   it("focuses each pane with Ctrl+Shift+1/2/3 from inside a text box, and leaves the box with Esc", async () => {
@@ -82,7 +84,7 @@ describe("the webapp's shell: tiers, panes, keyboard and accessibility", () => {
       box.id = "probe";
       document.querySelector('[data-pane="paper"]')?.append(box);
     });
-    for (const [digit, pane] of [["1", "corpus"], ["3", "agent"], ["2", "paper"]]) {
+    for (const [digit, pane] of [["1", "rail"], ["3", "agent"], ["2", "step"]]) {
       await page.focus("#probe");
       await shortcut(page, digit as string);
       await paneFocused(page, pane as string);

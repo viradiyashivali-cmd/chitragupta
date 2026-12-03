@@ -65,20 +65,20 @@ describe("layout", () => {
   it("names its keys: one Agent width for every screen, the rest per screen", () => {
     expect(paneKey("agent")).toBe(AGENT_KEY);
     expect(AGENT_KEY).toBe("chitragupta.layout.agent");
-    expect(paneKey("corpus")).toBe("chitragupta.layout.workspace.corpus");
+    expect(paneKey("corpus")).toBe("chitragupta.layout.draft.corpus");
     expect(paneKey("list")).toBe("chitragupta.layout.reader.list");
     expect(paneKey("detail")).toBe("chitragupta.layout.explorer.detail");
-    expect(collapsedKey("agent")).toBe("chitragupta.layout.workspace.agent.collapsed");
-    expect(collapsedKey("agent", "landing")).toBe("chitragupta.layout.landing.agent.collapsed");
+    expect(collapsedKey("agent")).toBe("chitragupta.layout.landing.agent.collapsed");
+    expect(collapsedKey("agent", "draft")).toBe("chitragupta.layout.draft.agent.collapsed");
     expect(collapsedKey("detail", "landing")).toBe("chitragupta.layout.explorer.detail.collapsed");
   });
 
-  it("starts from the defaults, the window's width and the workspace", () => {
+  it("starts from the defaults, the window's width and the landing", () => {
     const layout = useLayoutStore();
     expect(layout.widths).toEqual({ corpus: 260, list: 260, detail: 320, rail: 280, subway: 260, agent: 380 });
     expect(layout.collapsed).toEqual({ corpus: false, list: false, detail: false, rail: false, subway: false, agent: false });
     expect(layout.width).toBe(window.innerWidth);
-    expect(layout.screen).toBe("workspace");
+    expect(layout.screen).toBe("landing");
   });
 
   it("reads saved widths and collapsed panes", () => {
@@ -125,8 +125,8 @@ describe("layout", () => {
     ["explorer", 899, "narrow"],
     ["reader", 1440, "wide"],
     ["reader", 1024, "medium"],
-    ["workspace", 1200, "wide"],
-    ["workspace", 899, "narrow"],
+    ["draft", 1200, "wide"],
+    ["draft", 899, "narrow"],
   ] as const)("puts the %s screen at %ipx in the %s tier", (screen, width, tier) => {
     const layout = useLayoutStore();
     layout.setScreen(screen);
@@ -137,11 +137,12 @@ describe("layout", () => {
   it("drops each screen a tier when a 700px Agent leaves the flexible pane too little", () => {
     localStorage.setItem(AGENT_KEY, "700");
     const layout = useLayoutStore();
+    layout.setScreen("explorer");
     layout.setWidth(1440);
     expect(layout.tier).toBe("wide");
     layout.setWidth(1300);
     expect(layout.tier).toBe("medium");
-    layout.setScreen("explorer");
+    layout.setScreen("reader");
     expect(layout.tier).toBe("medium");
     layout.setScreen("landing");
     expect(layout.tier).toBe("wide");
@@ -151,6 +152,7 @@ describe("layout", () => {
 
   it("takes its tier from the width, counting a collapsed pane as its strip", () => {
     const layout = useLayoutStore();
+    layout.setScreen("explorer");
     layout.setWidth(1440);
     expect(layout.tier).toBe("wide");
     layout.resize("agent", 900);
